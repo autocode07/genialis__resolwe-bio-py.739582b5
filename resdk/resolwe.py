@@ -234,24 +234,6 @@ class Resolwe(ResolweUtilsMixin):
             raise ValueError("Define TOOLS_REMOTE_HOST environmental variable")
 
         self.logger.info("SCP: %s", TOOLS_REMOTE_HOST)
-        for tool in tools:
-            if not os.path.isfile(tool):
-                raise ValueError("Tools file not found: '{}'.".format(tool))
-            # Define subprocess, but not yet run it. Also:
-            # (1) redirect stderr to stdout
-            # (2) enable to retrieve stdout of the subprocess in here
-            sub_process = subprocess.Popen(
-                'scp -r {} {}'.format(tool, TOOLS_REMOTE_HOST),
-                shell=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT)
-            # Run the subprocess:
-            stdout, _ = sub_process.communicate()
-            self.logger.info(stdout)
-            if sub_process.returncode == 1:
-                raise ValueError("Something wrong while SCP for tool: '{}'.".format(tool))
-            if sub_process.returncode > 1:
-                self.logger.warning("STATUS: %s", sub_process.returncode)
 
     def _process_file_field(self, path):
         """Process file field and return it in resolwe-specific format.
