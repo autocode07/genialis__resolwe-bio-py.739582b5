@@ -139,38 +139,58 @@ class ResolweQuery(object):
 
     def __getitem__(self, index):
         """Retrieve an item or slice from the set of results."""
-        # pylint: disable=protected-access
-        if not isinstance(index, (slice,) + six.integer_types):
-            raise TypeError
-        if ((not isinstance(index, slice) and index < 0) or
-                (isinstance(index, slice) and index.start is not None and index.start < 0) or
-                (isinstance(index, slice) and index.stop is not None and index.stop < 0)):
-            raise ValueError("Negative indexing is not supported.")
-        if isinstance(index, slice) and index.step is not None:
-            raise ValueError("`step` parameter in slice is not supported")
-
-        if self._cache is not None:
-            return self._cache[index]
-
-        new_query = self._clone()
-
         if isinstance(index, slice):
-            if self._offset or self._limit:
-                raise NotImplementedError('You cannot slice already sliced query.')
-
-            start = 0 if index.start is None else int(index.start)
-            stop = 1000000 if index.stop is None else int(index.stop)  # default to something big
-            new_query._offset = start
-            new_query._limit = stop - start
+            # Handle slice objects
+            new_query = self._clone()
+        
+            # Calculate start, stop, step from the slice
+            start, stop, step = index.indices(self.count())
+        
+            if step != 1:
+                # For non-unit steps, we need to fetch data and slice it
+                self._fetch()
+                return [self._cache[i] for i in range(start, stop, step)]
+        
+            # For unit step, we can optimize with limit/offset
+            if self._offset is None:
+                new_query._offset = start
+            else:
+                new_query._offset = self._offset + start
+            
+            if stop > start:
+                new_query._limit = stop - start
+            else:
+                new_query._limit = 0
+            
             return new_query
-
-        new_query._offset = self._offset + index if self._offset else index
-        new_query._limit = 1
-
-        query_list = list(new_query)
-        if len(query_list) == 0:
-            raise IndexError('list index out of range')
-        return query_list[0]
+        else:
+            # Handle integer indices
+            if index < 0:
+                # Convert negative index to positive
+                index = self.count() + index
+            
+            if index < 0 or index >= self.count():
+                raise IndexError("Query index out of range")
+            
+            # If we have an offset, adjust the index
+            if self._offset is not None:
+                actual_index = index
+            else:
+                actual_index = index
+            
+            # Create a new query to fetch just this item
+            new_query = self._clone()
+            if self._offset is None:
+                new_query._offset = index
+            else:
+                new_query._offset = self._offset + index
+            new_query._limit = 1
+            new_query._fetch()
+        
+            if not new_query._cache:
+                raise IndexError("Query index out of range")
+            
+            return new_query._cache[0]
 
     def __iter__(self):
         """Return iterator over the current object."""
