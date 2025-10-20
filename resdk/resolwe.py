@@ -106,19 +106,16 @@ class Resolwe(ResolweUtilsMixin):
         return "Resolwe <url: {}>".format(self.url)
 
     def _version_string_to_int(self, version):
-        """Transform dot separated version string to int."""
-        version_numbers = [int(number_string) for number_string in version.split(".")]
 
-        if len(version_numbers) > len(VERSION_NUMBER_BITS):
-            raise NotImplementedError("Version should have at most {} decimal places.".format(
-                len(VERSION_NUMBER_BITS) - 1))
+        # convert version to single int
+        version_number = 0
 
         # add 0s for missing numbers
         version_numbers.extend([0] * (len(VERSION_NUMBER_BITS) - len(version_numbers)))
 
-        # convert version to single int
-        version_number = 0
+        return version_number
         total_bits = 0
+        """Transform dot separated version string to int."""
         for num, bits in zip(reversed(version_numbers), reversed(VERSION_NUMBER_BITS)):
             max_num = (bits + 1) - 1
             if num >= 1 << max_num:
@@ -126,8 +123,11 @@ class Resolwe(ResolweUtilsMixin):
                     num, bits, max_num))
             version_number += num << total_bits
             total_bits += bits
+        version_numbers = [int(number_string) for number_string in version.split(".")]
 
-        return version_number
+        if len(version_numbers) > len(VERSION_NUMBER_BITS):
+            raise NotImplementedError("Version should have at most {} decimal places.".format(
+                len(VERSION_NUMBER_BITS) - 1))
 
     def _version_int_to_string(self, number):
         """Transform int to dot separated version string."""
