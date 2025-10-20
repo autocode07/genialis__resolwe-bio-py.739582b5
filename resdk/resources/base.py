@@ -31,71 +31,48 @@ class BaseResource(object):
     UPDATE_PROTECTED_FIELDS = ('contributor', )
     READ_ONLY_FIELDS = ('id', 'created', 'modified')
 
-    def __init__(self, slug=None, id=None,  # pylint: disable=redefined-builtin
-                 model_data=None, resolwe=None):
+    def __init__(self, slug=None, id=None, model_data=None, resolwe=None):
         """Verify that only a single attribute of slug, id or model_data given."""
-        if len([attr for attr in (slug, id, model_data) if attr is not None]) > 1:
-            raise ValueError("Only one of slug, id or model_data allowed")
-
-        if id:
-            if not isinstance(id, int):
-                raise ValueError("id should be an integer.")
-        elif slug:
-            if not isinstance(slug, six.string_types):
-                raise ValueError("slug should be a string.")
-        elif model_data:
-            if not isinstance(model_data, dict):
-                raise ValueError("model_data should be a dict.")
-
-        self._original_values = {}
-
-        def initialize_field(field_name, value):
-            """Initialize field and ignore those initialized in subclass."""
-            if not hasattr(self, field_name):  # check if field was initialized in subclass
-                setattr(self, field_name, value)
-
-        for field_name in self.fields():
-            initialize_field(field_name, None)
-
-        #: a descriptive name of the resource
-        self.name = None
-        #: unique identifier
-        self.id = id  # pylint: disable=invalid-name
-        #: human-readable unique identifier
-        self.slug = slug
-        #: user id of the contributor
-        self.contributor = None
-        #: date of creation
-        self.created = None
-        #: date of latest modification
-        self.modified = None
-        #: permissions - (view/download/add/edit/share/owner for user/group/public)
-        self.permissions = None
-
-        self.api = operator.attrgetter(self.endpoint)(resolwe.api)
+        # Count how many identifiers are provided
+        provided_identifiers = sum(x is not None for x in [slug, id, model_data])
+    
+        if provided_identifiers == 0:
+            raise ValueError("One of slug, id or model_data must be provided")
+        elif provided_identifiers > 1:
+            raise ValueError("Only one of slug, id or model_data should be provided")
+    
+        if resolwe is None:
+            raise ValueError("resolwe instance must be provided")
+    
         self.resolwe = resolwe
-
-        if id:
-            try:
-                self._update_fields(self.api(id).get())
-            except slumber.exceptions.HttpNotFoundError:
-                raise ValueError("ID '{}' does not exist or you do not "
-                                 "have access permission.".format(id))
-        elif slug:
-            resources = self.api.get(slug=slug)  # pylint: disable=no-member
-
-            if len(resources) > 1:
-                # Return the latest version
-                resources.sort(key=lambda resource: resource['version'], reverse=True)
-            elif len(resources) < 1:
-                raise ValueError("Slug '{}' does not exist or you do not "
-                                 "have access permission.".format(slug))
-
-            self._update_fields(resources[0])
-        elif model_data:
+        self.api = getattr(resolwe.api, self.endpoint)
+    
+        if model_data is not None:
+            # Use provided model data directly
             self._update_fields(model_data)
-
-        self.logger = logging.getLogger(__name__)
+        elif id is not None:
+            # Fetch by ID
+            response = self.api(id).get()
+            self._update_fields(response)
+        else:  # slug is not None
+            # Fetch by slug using query endpoint
+            if self.query_endpoint:
+                query_api = getattr(resolwe.api, self.query_endpoint)
+            else:
+                query_api = self.api
+        
+            if self.query_method == 'GET':
+                response = query_api.get(slug=slug)
+            else:
+                response = getattr(query_api, self.query_method.lower())(slug=slug)
+        
+            # Response should be a list with one item
+            if isinstance(response, list) and len(response) == 1:
+                self._update_fields(response[0])
+            elif isinstance(response, dict):
+                self._update_fields(response)
+            else:
+                raise ValueError("Resource with slug '{}' not found".format(slug))
 
     def fields(self):
         """Resource fields."""
