@@ -6,7 +6,7 @@ from resdk.utils.sample import SampleUtilsMixin
 from .collection import BaseCollection
 
 
-class Sample(SampleUtilsMixin, BaseCollection):
+class Sample(BaseCollection):
     """Resolwe Sample resource.
 
     One and only one of the identifiers (slug, id or model_data)
