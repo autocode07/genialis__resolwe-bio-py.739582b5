@@ -578,17 +578,3 @@ class ResAuth(requests.auth.AuthBase):
         self.csrftoken = response.cookies['csrftoken']
         self.url = url
         # self.subscribe_id = str(uuid.uuid4())
-
-    def __call__(self, request):
-        """Set request headers."""
-        if self.sessionid and self.csrftoken:
-            request.headers['Cookie'] = 'csrftoken={}; sessionid={}'.format(
-                self.csrftoken, self.sessionid)
-            request.headers['X-CSRFToken'] = self.csrftoken
-
-        request.headers['referer'] = self.url
-
-        # Not needed until we support HTTP Push with the API
-        # if r.path_url != '/upload/':
-        #     r.headers['X-SubscribeID'] = self.subscribe_id
-        return request
