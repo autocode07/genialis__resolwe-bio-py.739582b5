@@ -138,6 +138,7 @@ class Data(BaseResource):
         return flat
 
     @property
+    @property
     def collections(self):
         """Return list of collections to which data object belongs."""
         if self.id is None:
