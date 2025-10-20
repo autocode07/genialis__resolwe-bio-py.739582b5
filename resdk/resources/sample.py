@@ -79,9 +79,3 @@ class Sample(SampleUtilsMixin, BaseCollection):
 
         if not background_slug and fail_silently:
             return None
-
-        try:
-            return self.resolwe.sample.get(slug=background_slug)
-        except LookupError:
-            raise LookupError(
-                'Cannot find (background) sample with slug `{}`.'.format(background_slug))
